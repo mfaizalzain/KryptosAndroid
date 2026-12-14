@@ -1,7 +1,7 @@
 package com.kryptos.vault.ui.scan
 
+import android.graphics.Bitmap
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,334 +39,307 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.graphics.Bitmap
 import com.kryptos.vault.data.Template
+import com.kryptos.vault.ui.theme.AppShapeContainer
 import com.kryptos.vault.ui.theme.BrandGold
-import com.kryptos.vault.ui.theme.BrandGoldDeep
-import com.kryptos.vault.ui.theme.BrandGoldOnDeep
-
-private val ScanGold = BrandGold
+import com.kryptos.vault.ui.theme.BrandGoldInk
+import com.kryptos.vault.ui.theme.Obsidian800
 
 @Composable
 internal fun ScannerFrame(bmp: Bitmap?, busy: Boolean, template: Template) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val glowTransition = rememberInfiniteTransition(label = "ScannerGlow")
+    val glowTransition = rememberInfiniteTransition(label = "ScannerBeam")
+    val laserY by glowTransition.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "LaserY",
+    )
 
-                    val glowOffset by glowTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(4000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Obsidian800.copy(alpha = 0.72f),
+        border = BorderStroke(
+            width = if (bmp != null) 1.5.dp else 1.dp,
+            color = if (bmp != null) BrandGold.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f),
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(276.dp),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Scanned document",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            if (busy) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(Color.Black.copy(alpha = 0.45f))
+                    val y = size.height * laserY
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, BrandGold, Color.Transparent),
                         ),
-                        label = "GlowOffset"
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 3.dp.toPx(),
                     )
-
-                    val borderGlowBrush = Brush.linearGradient(
-                        colors = listOf(
-                            BrandGold.copy(alpha = 0.9f),
-                            BrandGold.copy(alpha = 0.45f),
-                            BrandGold.copy(alpha = 0.9f)
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(1000f * glowOffset, 1000f)
-                    )
-
-                    val laserY by glowTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2200, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "LaserY"
-                    )
-
-                    if (bmp != null) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color(0x10FFFFFF),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .border(BorderStroke(2.dp, borderGlowBrush), RoundedCornerShape(24.dp))
-                                .clip(RoundedCornerShape(24.dp))
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Scanned document",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val y = size.height * laserY
-                                    drawLine(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                ScanGold,
-                                                Color.Transparent
-                                            )
-                                        ),
-                                        start = Offset(0f, y),
-                                        end = Offset(size.width, y),
-                                        strokeWidth = 3.5.dp.toPx()
-                                    )
-
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0x22C9A227),
-                                                Color.Transparent
-                                            )
-                                        ),
-                                        topLeft = Offset(0f, y - 24.dp.toPx()),
-                                        size = Size(size.width, 24.dp.toPx())
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color(0x06FFFFFF),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)), RoundedCornerShape(24.dp))
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (busy) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val y = size.height * laserY
-                                        drawLine(
-                                            brush = Brush.horizontalGradient(
-                                                colors = listOf(
-                                                    Color.Transparent,
-                                                    ScanGold,
-                                                    Color.Transparent
-                                                )
-                                            ),
-                                            start = Offset(0f, y),
-                                            end = Offset(size.width, y),
-                                            strokeWidth = 2.dp.toPx()
-                                        )
-                                    }
-                                }
-
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val length = 20.dp.toPx()
-                                    val stroke = 3.dp.toPx()
-                                    val margin = 16.dp.toPx()
-                                    val bracketColor = if (busy) BrandGoldDeep else BrandGold.copy(alpha = 0.5f)
-
-                                    drawLine(bracketColor, Offset(margin, margin), Offset(margin + length, margin), strokeWidth = stroke)
-                                    drawLine(bracketColor, Offset(margin, margin), Offset(margin, margin + length), strokeWidth = stroke)
-
-                                    drawLine(bracketColor, Offset(size.width - margin, margin), Offset(size.width - margin - length, margin), strokeWidth = stroke)
-                                    drawLine(bracketColor, Offset(size.width - margin, margin), Offset(size.width - margin, margin + length), strokeWidth = stroke)
-
-                                    drawLine(bracketColor, Offset(margin, size.height - margin), Offset(margin + length, size.height - margin), strokeWidth = stroke)
-                                    drawLine(bracketColor, Offset(margin, size.height - margin), Offset(margin, size.height - margin - length), strokeWidth = stroke)
-
-                                    drawLine(bracketColor, Offset(size.width - margin, size.height - margin), Offset(size.width - margin - length, size.height - margin), strokeWidth = stroke)
-                                    drawLine(bracketColor, Offset(size.width - margin, size.height - margin), Offset(size.width - margin, size.height - margin - length), strokeWidth = stroke)
-                                }
-
-                                if (busy) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        CircularProgressIndicator(
-                                            color = BrandGold,
-                                            modifier = Modifier.size(32.dp),
-                                            strokeWidth = 3.dp
-                                        )
-                                        Spacer(Modifier.height(12.dp))
-                                        Text(
-                                            text = "PROCESSING SECURE SCAN\u2026",
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 1.sp
-                                            ),
-                                            color = BrandGold
-                                        )
-                                    }
-                                } else {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(24.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.DocumentScanner,
-                                            contentDescription = null,
-                                            tint = BrandGold.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(48.dp)
-                                        )
-                                        Spacer(Modifier.height(16.dp))
-                                        Text(
-                                            text = if (template == Template.PAYMENT_CARD) {
-                                                "Align credit card inside targeting brackets. Camera works best for embossed text. Try NFC scan for flat debit cards."
-                                            } else {
-                                                "Align document page inside the targeting frame. Google AI scanner will crop edges and extract text automatically."
-                                            },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            textAlign = TextAlign.Center,
-                                            color = Color.White.copy(alpha = 0.5f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(
+                        color = BrandGold,
+                        modifier = Modifier.size(32.dp),
+                        strokeWidth = 3.dp,
+                    )
+                    Text(
+                        text = "Extracting document details…",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                    )
+                }
+            } else if (bmp == null) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val length = 22.dp.toPx()
+                    val stroke = 3.dp.toPx()
+                    val margin = 18.dp.toPx()
+                    val c = BrandGold.copy(alpha = 0.7f)
+
+                    drawLine(c, Offset(margin, margin), Offset(margin + length, margin), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(margin, margin), Offset(margin, margin + length), stroke, StrokeCap.Round)
+
+                    drawLine(c, Offset(size.width - margin, margin), Offset(size.width - margin - length, margin), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(size.width - margin, margin), Offset(size.width - margin, margin + length), stroke, StrokeCap.Round)
+
+                    drawLine(c, Offset(margin, size.height - margin), Offset(margin + length, size.height - margin), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(margin, size.height - margin), Offset(margin, size.height - margin - length), stroke, StrokeCap.Round)
+
+                    drawLine(c, Offset(size.width - margin, size.height - margin), Offset(size.width - margin - length, size.height - margin), stroke, StrokeCap.Round)
+                    drawLine(c, Offset(size.width - margin, size.height - margin), Offset(size.width - margin, size.height - margin - length), stroke, StrokeCap.Round)
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DocumentScanner,
+                        contentDescription = null,
+                        tint = BrandGold,
+                        modifier = Modifier.size(44.dp),
+                    )
+                    Text(
+                        text = if (template == Template.PAYMENT_CARD) {
+                            "Place your card on a flat surface. For modern flat cards, NFC chip scanning gives the best results."
+                        } else {
+                            "Position your document in bright, even lighting. Kryptos automatically crops edges and extracts fields on-device."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = Color.White.copy(alpha = 0.68f),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 internal fun AutoFillPreview(parsed: Map<String, String>, capturedBitmap: Bitmap?, rawText: String) {
-                if (parsed.isNotEmpty()) {
-                    Text(
-                        text = "AUTO-FILL RECOGNITION PREVIEW",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp
-                        ),
-                        color = BrandGoldDeep,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        parsed.forEach { (k, v) ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0x14C9A227),
-                                border = BorderStroke(1.dp, BrandGold.copy(alpha = 0.18f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = k.uppercase(),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.5.sp
-                                        ),
-                                        color = Color.White.copy(alpha = 0.6f)
-                                    )
-                                    Text(
-                                        text = v,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else if (capturedBitmap != null && rawText.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0x08FFFFFF),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+    if (parsed.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "EXTRACTED FIELDS",
+                style = MaterialTheme.typography.labelSmall,
+                color = BrandGold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+            Surface(
+                shape = AppShapeContainer,
+                color = Color.White.copy(alpha = 0.06f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    val entries = parsed.entries.toList()
+                    entries.forEachIndexed { index, (k, v) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = "RAW EXTRACTED TEXT (NO DIRECT FIELDS DETECTED)",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color.White.copy(alpha = 0.5f)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = rawText.take(300) + if (rawText.length > 300) "\u2026" else "",
+                                text = k,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.7f),
-                                lineHeight = 18.sp
+                                color = Color.White.copy(alpha = 0.62f),
+                                modifier = Modifier.padding(end = 12.dp),
+                            )
+                            Text(
+                                text = v,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (index < entries.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.75.dp,
+                                color = Color.White.copy(alpha = 0.08f),
                             )
                         }
                     }
                 }
+            }
+        }
+    } else if (capturedBitmap != null && rawText.isNotBlank()) {
+        Surface(
+            shape = AppShapeContainer,
+            color = Color.White.copy(alpha = 0.05f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "Recognized Text",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BrandGold,
+                )
+                Text(
+                    text = rawText.take(280) + if (rawText.length > 280) "\u2026" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                    lineHeight = 18.sp,
+                )
+            }
+        }
+    }
 }
 
 @Composable
-internal fun ScanControls(capturedBitmap: Bitmap?, onRescan: () -> Unit, onCancel: () -> Unit) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+internal fun ScanControls(
+    capturedBitmap: Bitmap?,
+    hasExtractedFields: Boolean,
+    onUse: () -> Unit,
+    onRescan: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (capturedBitmap != null) {
+            Button(
+                onClick = onUse,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BrandGold,
+                    contentColor = BrandGoldInk,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+            ) {
+                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (hasExtractedFields) "Use Extracted Fields" else "Use Scanned Image",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onRescan,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
                 ) {
-                    Button(
-                        onClick = onRescan,
-                        shape = RoundedCornerShape(28.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BrandGoldDeep,
-                            contentColor = BrandGoldOnDeep
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                    ) {
-                        Icon(Icons.Filled.DocumentScanner, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (capturedBitmap == null) "OPEN CAMERA SCANNER" else "RESCAN DOCUMENT",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onCancel,
-                        shape = RoundedCornerShape(28.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color.White
-                        ),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                    ) {
-                        Text(
-                            text = if (capturedBitmap == null) "Cancel" else "Discard",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Rescan", fontWeight = FontWeight.SemiBold)
                 }
+                OutlinedButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White.copy(alpha = 0.8f)),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) {
+                    Text("Discard", fontWeight = FontWeight.Medium)
+                }
+            }
+        } else {
+            Button(
+                onClick = onRescan,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BrandGold,
+                    contentColor = BrandGoldInk,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+            ) {
+                Icon(Icons.Filled.DocumentScanner, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Open Document Scanner",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            OutlinedButton(
+                onClick = onCancel,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+            ) {
+                Text("Cancel", fontWeight = FontWeight.Medium)
+            }
+        }
+    }
 }

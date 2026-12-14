@@ -5,23 +5,20 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Kryptos shape system.
- *
- * A single, consistent rounded-corner language. Large surfaces (cards, dialogs,
- * sheets) round generously; interactive elements round moderately; chips and
- * small controls round fully. This replaces the ad-hoc per-screen corner radii
- * that ranged from 8dp to 32dp with no pattern.
+ * Kryptos shape system — consistent, tactile rounded geometry across
+ * wallet cards, grouped containers, inputs, pills, and bottom sheets.
  */
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp),
-);
+)
 
-// Convenience aliases used widely by cards and buttons.
-val AppShapeCard = RoundedCornerShape(20.dp)       // list tiles / hero cards
-val AppShapeSheet = RoundedCornerShape(28.dp)      // modals & bottom sheets
-val AppShapeChip = RoundedCornerShape(12.dp)       // chips / small controls
-val AppShapeButton = RoundedCornerShape(16.dp)     // primary buttons
+val AppShapeCard = RoundedCornerShape(22.dp)       // Wallet & hero cards
+val AppShapeContainer = RoundedCornerShape(20.dp)  // Grouped settings / detail containers
+val AppShapeSheet = RoundedCornerShape(28.dp)      // Bottom sheets & dialogs
+val AppShapeInput = RoundedCornerShape(16.dp)      // Text fields & search bar
+val AppShapeChip = RoundedCornerShape(100.dp)      // Full-pill filter chips
+val AppShapeButton = RoundedCornerShape(16.dp)     // Standard action buttons

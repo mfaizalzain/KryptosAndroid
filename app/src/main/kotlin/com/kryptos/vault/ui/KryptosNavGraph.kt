@@ -1,6 +1,14 @@
 package com.kryptos.vault.ui
 
-import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -15,11 +23,10 @@ import com.kryptos.vault.ui.edit.EntryEditScreen
 import com.kryptos.vault.ui.edit.ScanResultKeys
 import com.kryptos.vault.ui.list.VaultListScreen
 import com.kryptos.vault.ui.lock.LockScreen
-import com.kryptos.vault.ui.scan.ScanScreen
-import com.kryptos.vault.ui.nfc.NfcPassportScanScreen
 import com.kryptos.vault.ui.nfc.NfcCardScanScreen
+import com.kryptos.vault.ui.nfc.NfcPassportScanScreen
 import com.kryptos.vault.ui.scan.QrScanScreen
-import com.kryptos.vault.ui.VaultViewModel
+import com.kryptos.vault.ui.scan.ScanScreen
 
 private object Routes {
     const val LOCK = "lock"
@@ -36,6 +43,8 @@ private object Routes {
     fun nfc(template: Template) = "nfc/${template.name}"
 }
 
+private const val TRANSITION_MS = 280
+
 @Composable
 fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
     val nav = rememberNavController()
@@ -44,11 +53,38 @@ fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
 
     val vm: VaultViewModel = viewModel(
         key = account?.id,
-        factory = VaultViewModel.Factory
+        factory = VaultViewModel.Factory,
     )
 
-    NavHost(navController = nav, startDestination = if (unlocked.value) Routes.LIST else Routes.LOCK) {
-        composable(Routes.LOCK) {
+    NavHost(
+        navController = nav,
+        startDestination = if (unlocked.value) Routes.LIST else Routes.LOCK,
+        enterTransition = {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                animationSpec = tween(TRANSITION_MS, easing = FastOutSlowInEasing),
+                initialOffset = { it / 5 },
+            ) + fadeIn(animationSpec = tween(TRANSITION_MS))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(200))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(220))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = tween(TRANSITION_MS, easing = FastOutSlowInEasing),
+                targetOffset = { it / 5 },
+            ) + fadeOut(animationSpec = tween(200))
+        },
+    ) {
+        composable(
+            Routes.LOCK,
+            enterTransition = { fadeIn(tween(220)) },
+            exitTransition = { fadeOut(tween(240)) },
+        ) {
             LockScreen(onUnlocked = {
                 unlocked.value = true
                 nav.navigate(Routes.LIST) {
@@ -75,7 +111,7 @@ fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
                     nav.navigate(Routes.LOCK) {
                         popUpTo(Routes.LIST) { inclusive = true }
                     }
-                }
+                },
             )
         }
         composable(
@@ -99,9 +135,7 @@ fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
                 id = id,
                 viewModel = vm,
                 savedStateHandle = entry.savedStateHandle,
-                onDone = { 
-                    nav.popBackStack() 
-                },
+                onDone = { nav.popBackStack() },
                 onScan = { template -> nav.navigate(Routes.scan(template)) },
                 onQrScan = { nav.navigate(Routes.QR_SCAN) },
                 onNfcScan = { template, prefillJson ->
@@ -141,7 +175,7 @@ fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
                     val prev = nav.previousBackStackEntry?.savedStateHandle
                     prev?.set(ScanResultKeys.RAW_TEXT, value)
                     nav.popBackStack()
-                }
+                },
             )
         }
         composable(
@@ -168,7 +202,7 @@ fun KryptosNavGraph(unlocked: MutableState<Boolean>) {
                     val prev = nav.previousBackStackEntry?.savedStateHandle
                     prev?.set(ScanResultKeys.PARSED_FIELDS_JSON, parsedJson)
                     nav.popBackStack()
-                }
+                },
             )
         }
     }

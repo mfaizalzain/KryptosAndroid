@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,20 +40,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.fmz.kryptos.R
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.kryptos.vault.KryptosApp
 import com.kryptos.vault.backup.DriveBackupManager
 import com.kryptos.vault.security.AuthManager
+import com.kryptos.vault.ui.theme.AppShapeInput
+import com.kryptos.vault.ui.theme.AppShapeSheet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import androidx.compose.ui.res.stringResource
-import com.fmz.kryptos.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,8 +83,8 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
     var passphraseDraft by remember { mutableStateOf("") }
     var passphraseConfirm by remember { mutableStateOf("") }
     var passphraseError by remember { mutableStateOf<String?>(null) }
-    
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(account?.id) {
         val id = account?.id ?: return@LaunchedEffect
@@ -93,7 +94,6 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 DriveBackupManager.DRIVE_APPDATA_SCOPE,
                 DriveBackupManager.DRIVE_FILE_SCOPE,
             )
-            
             val request = AuthorizationRequest.builder()
                 .setRequestedScopes(scopes.map { Scope(it) })
                 .build()
@@ -107,7 +107,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                     }
                 }
             } catch (_: Exception) {
-                // Silent refresh is best-effort; the user can trigger a manual refresh from Settings.
+                // Silent refresh is best-effort.
             }
         }
     }
@@ -137,11 +137,13 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
         pendingAccessToken = token
         val enteredPassphrase = pendingProvidedPassphrase
         pendingProvidedPassphrase = null
-        runDriveAction(scope, backup, token, action, account?.id, app,
+        runDriveAction(
+            scope, backup, token, action, account?.id, app,
             onWorking = { working = it },
             onFeedback = { feedback = it },
             providedPassphrase = enteredPassphrase,
-            onPassphraseRequired = { showRestorePassphraseDialog = true })
+            onPassphraseRequired = { showRestorePassphraseDialog = true },
+        )
         pendingAction = null
     }
 
@@ -152,7 +154,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
             return
         }
 
-        working = "Authorizing Drive..."
+        working = "Authorizing Drive…"
         feedback = null
         pendingAction = action
         pendingProvidedPassphrase = providedPassphrase
@@ -166,17 +168,17 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 DriveBackupManager.DRIVE_FILE_SCOPE,
             )
         }
-        
+
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(scopeStrings.map { Scope(it) })
             .build()
-            
+
         scope.launch {
             try {
                 val authResult = withTimeout(15000) {
                     Identity.getAuthorizationClient(activity).authorize(request).await()
                 }
-                
+
                 if (authResult.hasResolution()) {
                     val sender = authResult.pendingIntent?.intentSender
                     if (sender != null) {
@@ -193,14 +195,16 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                         feedback = "Drive returned no access token."
                         pendingAction = null
                     } else {
-                        working = "Processing..."
+                        working = "Processing…"
                         val enteredPassphrase = pendingProvidedPassphrase
                         pendingProvidedPassphrase = null
-                        runDriveAction(scope, backup, token, action, account?.id, app,
+                        runDriveAction(
+                            scope, backup, token, action, account?.id, app,
                             onWorking = { working = it },
                             onFeedback = { feedback = it },
                             providedPassphrase = enteredPassphrase,
-                            onPassphraseRequired = { showRestorePassphraseDialog = true })
+                            onPassphraseRequired = { showRestorePassphraseDialog = true },
+                        )
                         pendingAction = null
                     }
                 }
@@ -219,42 +223,43 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = AppShapeSheet,
         dragHandle = {
             Surface(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                shape = CircleShape
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                shape = CircleShape,
             ) {
-                Box(Modifier.size(width = 32.dp, height = 4.dp))
+                Box(Modifier.size(width = 36.dp, height = 4.dp))
             }
         },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Header
+            // Sheet Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Settings",
+                    text = "Vault Settings",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = "Close")
                 }
             }
 
-            // --- Account section ---
+            // Compact Profile Card
             AccountHeader(
                 account = account,
                 working = working,
@@ -269,32 +274,8 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 },
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-            // --- Support section ---
-            Section("Support") {
-                SupportSection(
-                    adsRemoved = adsRemoved,
-                    message = billingMessage,
-                    onRemoveAds = {
-                        val activity = ctx.findActivity()
-                        if (activity == null) {
-                            feedback = "Internal error: Activity not found."
-                        } else {
-                            val launched = app.billingManager.purchaseRemoveAds(activity)
-                            if (!launched) {
-                                feedback = "Couldn't start purchase. Try again in a moment."
-                            }
-                        }
-                    },
-                    onRestorePurchases = { app.billingManager.restorePurchases() },
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-            // --- Cloud backup ---
-            Section("Cloud backup") {
+            // Cloud Backup
+            Section("Cloud Backup") {
                 BackupSection(
                     account = account,
                     working = working,
@@ -317,20 +298,36 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-            // --- General ---
-            Section("General") {
+            // Preferences
+            Section("Preferences") {
                 GeneralSection(
                     remindersEnabled = remindersEnabled,
                     onToggleReminders = { app.billingManager.setRemindersEnabled(it) },
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            // Support Kryptos
+            Section("Support") {
+                SupportSection(
+                    adsRemoved = adsRemoved,
+                    message = billingMessage,
+                    onRemoveAds = {
+                        val activity = ctx.findActivity()
+                        if (activity == null) {
+                            feedback = "Internal error: Activity not found."
+                        } else {
+                            val launched = app.billingManager.purchaseRemoveAds(activity)
+                            if (!launched) {
+                                feedback = "Couldn't start purchase. Try again in a moment."
+                            }
+                        }
+                    },
+                    onRestorePurchases = { app.billingManager.restorePurchases() },
+                )
+            }
 
-            // --- Danger zone ---
-            Section("Danger zone") {
+            // Danger Zone
+            Section("Danger Zone") {
                 DangerZoneSection(onDelete = { confirmDelete = true })
             }
         }
@@ -343,7 +340,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
             text = {
                 Text(
                     "This will permanently wipe every entry, encryption keys, and sign you out of your account on this device. " +
-                            "Your local data will be completely erased. This cannot be undone."
+                        "Your local data will be completely erased. This cannot be undone.",
                 )
             },
             confirmButton = {
@@ -351,7 +348,13 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                     confirmDelete = false
                     app.nukeAllData()
                     android.os.Process.killProcess(android.os.Process.myPid())
-                }) { Text(stringResource(R.string.delete_everything), color = MaterialTheme.colorScheme.error) }
+                }) {
+                    Text(
+                        stringResource(R.string.delete_everything),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
@@ -363,16 +366,12 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmRestore = false },
             title = { Text(stringResource(R.string.restore_from_drive)) },
-            text = {
-                Text(
-                    "Replaces the current local vault with the latest Drive backup."
-                )
-            },
+            text = { Text("Replaces the current local vault with the latest Google Drive backup.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmRestore = false
                     runDriveFlow(BackupAction.RESTORE)
-                }) { Text(stringResource(R.string.restore)) }
+                }) { Text(stringResource(R.string.restore), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmRestore = false }) { Text(stringResource(R.string.cancel)) }
@@ -388,13 +387,14 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 passphraseConfirm = ""
                 passphraseError = null
             },
-            title = { Text("Backup passphrase") },
+            title = { Text("Backup Passphrase") },
             text = {
                 Column {
                     Text(
-                        "This passphrase wraps your vault key before it's uploaded. It is never sent to Google Drive, " +
-                            "and if you forget it the backup cannot be recovered on a new device.",
+                        "This passphrase wraps your vault key before upload. It is never sent to Google Drive, " +
+                            "and if forgotten the backup cannot be recovered on a new device.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
@@ -403,6 +403,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                         label = { Text("Passphrase (min 6 characters)") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        shape = AppShapeInput,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -412,6 +413,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                         label = { Text("Confirm passphrase") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        shape = AppShapeInput,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     passphraseError?.let {
@@ -434,7 +436,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                             feedback = "Backup passphrase set. Future backups will be protected."
                         }
                     }
-                }) { Text("Save") }
+                }) { Text("Save", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = {
@@ -453,12 +455,13 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                 showRestorePassphraseDialog = false
                 restorePassphraseInput = ""
             },
-            title = { Text("Backup passphrase") },
+            title = { Text("Enter Backup Passphrase") },
             text = {
                 Column {
                     Text(
                         "This backup is protected by a passphrase. Enter it to restore.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
@@ -467,6 +470,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                         label = { Text("Backup passphrase") },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
+                        shape = AppShapeInput,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -477,7 +481,7 @@ fun AccountSheet(onDismiss: () -> Unit, onSignOut: () -> Unit) {
                     restorePassphraseInput = ""
                     showRestorePassphraseDialog = false
                     runDriveFlow(BackupAction.RESTORE, providedPassphrase = entered)
-                }) { Text(stringResource(R.string.restore)) }
+                }) { Text(stringResource(R.string.restore), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(onClick = {

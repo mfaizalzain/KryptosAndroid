@@ -1,24 +1,12 @@
 package com.kryptos.vault.ui.cards
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.runtime.Composable
+
 import androidx.compose.ui.graphics.Color
 import com.kryptos.vault.data.Template
+import com.kryptos.vault.ui.theme.visuals
 
-internal fun compactFallbackTitle(template: Template): String = when (template) {
-    Template.ID_CARD -> "ID Card"
-    Template.PASSPORT -> "Passport"
-    Template.DRIVERS_LICENSE -> "License"
-    Template.BIRTH_CERTIFICATE -> "Certificate"
-    Template.PAYMENT_CARD -> "Payment Card"
-    Template.BANK_ACCOUNT -> "Bank Account"
-    Template.TAX_NUMBER -> "Tax Number"
-    Template.API_KEY -> "API Key"
-    Template.NOTE -> "Secure Note"
-    Template.QR_CODE -> "QR Code"
-}
+internal fun compactFallbackTitle(template: Template): String = template.visuals().singularLabel
 
-internal fun heroContentColor(template: Template): Color =
-    if (template == Template.NOTE) Color(0xFF2B230A) else Color.White
+internal fun heroContentColor(template: Template): Color = template.visuals().contentColor
 
 internal fun primaryFieldsFor(template: Template): List<String> = when (template) {
     Template.ID_CARD -> listOf("ID number", "Full name", "Date of birth")

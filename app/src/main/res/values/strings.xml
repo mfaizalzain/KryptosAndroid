@@ -4,7 +4,7 @@
     <string name="biometric_title">Unlock Kryptos</string>
     <string name="biometric_subtitle">Authenticate to access your vault</string>
     <string name="biometric_cancel">Cancel</string>
-    <string name="search_vault_placeholder">Search your vault</string>
+    <string name="search_vault_placeholder">Search documents, cards, notes…</string>
     <string name="search_clear">Clear</string>
     <string name="vault_empty_title">Your vault is empty</string>
     <string name="vault_empty">Tap \u201cAdd Entry\u201d to secure your first document. Everything stays encrypted on this device.</string>

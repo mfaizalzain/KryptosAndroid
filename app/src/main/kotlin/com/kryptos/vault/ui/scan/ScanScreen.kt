@@ -2,37 +2,26 @@ package com.kryptos.vault.ui.scan
 
 import android.app.Activity
 import android.graphics.Bitmap
-import com.kryptos.vault.ui.findActivity
 import android.graphics.ImageDecoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -42,21 +31,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -64,6 +44,11 @@ import com.kryptos.vault.data.FieldsCodec
 import com.kryptos.vault.data.Template
 import com.kryptos.vault.ocr.OcrParsers
 import com.kryptos.vault.ocr.OcrScanner
+import com.kryptos.vault.ui.findActivity
+import com.kryptos.vault.ui.theme.ErrorDark
+import com.kryptos.vault.ui.theme.Obsidian850
+import com.kryptos.vault.ui.theme.Obsidian950
+import com.kryptos.vault.ui.theme.visuals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,7 +73,6 @@ fun ScanScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var autoLaunched by remember { mutableStateOf(false) }
 
-    // Google's on-device document scanner: edge detect, perspective correct, enhance.
     val scanner = remember {
         val opts = GmsDocumentScannerOptions.Builder()
             .setGalleryImportAllowed(false)
@@ -100,10 +84,9 @@ fun ScanScreen(
     }
 
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
+        ActivityResultContracts.StartIntentSenderForResult(),
     ) { activityResult ->
         if (activityResult.resultCode != Activity.RESULT_OK) {
-            // User cancelled — leave UI in the manual "Rescan" state.
             return@rememberLauncherForActivityResult
         }
         val data = GmsDocumentScanningResult.fromActivityResultIntent(activityResult.data)
@@ -149,7 +132,7 @@ fun ScanScreen(
                     error = it.localizedMessage ?: "Couldn't start scanner. Make sure Google Play Services is up to date."
                 }
         } else {
-            error = "Unable to find base Activity context wrapper"
+            error = "Unable to find base Activity context."
         }
     }
 
@@ -160,58 +143,46 @@ fun ScanScreen(
         }
     }
 
-    // Deep premium background gradient
     val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF070B14),
-            Color(0xFF111728)
-        )
+        colors = listOf(Obsidian950, Obsidian850),
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundBrush)
+            .background(backgroundBrush),
     ) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { 
-                        Text(
-                            text = "Scan Document", 
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        ) 
+                    title = {
+                        Column {
+                            Text(
+                                text = "Scan ${template.visuals().singularLabel}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                            Text(
+                                text = "On-device AI text extraction",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.58f),
+                            )
+                        }
                     },
                     navigationIcon = {
                         IconButton(onClick = onCancel) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack, 
+                                Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color.White
+                                tint = Color.White,
                             )
                         }
                     },
-                    actions = {
-                        val bytes = capturedBytes
-                        if (bytes != null) {
-                            TextButton(onClick = {
-                                val parsedJson = FieldsCodec.encode(parsed.toList())
-                                onApply(parsedJson, rawText, bytes)
-                            }) { 
-                                Text(
-                                    text = "Use", 
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                ) 
-                            }
-                        }
-                    },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
-                    )
+                        containerColor = Color.Transparent,
+                    ),
                 )
             },
         ) { padding ->
@@ -219,14 +190,10 @@ fun ScanScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                val bmp = capturedBitmap
-                
-                // Holographic Scanner Frame or Photo Preview Container
-
                 ScannerFrame(bmp = capturedBitmap, busy = busy, template = template)
 
                 if (parsed.isNotEmpty() || (capturedBitmap != null && rawText.isNotBlank())) {
@@ -236,14 +203,20 @@ fun ScanScreen(
                 error?.let {
                     Text(
                         text = it,
-                        color = Color(0xFFFF5252),
+                        color = ErrorDark,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
 
                 ScanControls(
                     capturedBitmap = capturedBitmap,
+                    hasExtractedFields = parsed.isNotEmpty(),
+                    onUse = {
+                        val bytes = capturedBytes ?: return@ScanControls
+                        val parsedJson = FieldsCodec.encode(parsed.toList())
+                        onApply(parsedJson, rawText, bytes)
+                    },
                     onRescan = ::startScan,
                     onCancel = onCancel,
                 )

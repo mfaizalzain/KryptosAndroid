@@ -1,17 +1,32 @@
 package com.kryptos.vault.ui.nfc
 
-import android.app.Activity
+import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.tech.IsoDep
-import com.kryptos.vault.ui.findActivity
-import androidx.compose.runtime.rememberUpdatedState
 import android.os.Bundle
-import androidx.compose.animation.core.*
+import android.provider.Settings
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,14 +34,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Nfc
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -41,31 +54,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fmz.kryptos.R
 import com.kryptos.vault.data.FieldsCodec
 import com.kryptos.vault.nfc.PassportNfcReader
+import com.kryptos.vault.ui.findActivity
+import com.kryptos.vault.ui.theme.AppShapeContainer
+import com.kryptos.vault.ui.theme.AppShapeInput
 import com.kryptos.vault.ui.theme.BrandGold
-import com.kryptos.vault.ui.theme.BrandGoldDeep
-import com.kryptos.vault.ui.theme.BrandGoldOnDeep
-import com.kryptos.vault.ui.theme.BrandGoldSoft
-import com.kryptos.vault.nfc.PassportScan
+import com.kryptos.vault.ui.theme.ErrorDark
+import com.kryptos.vault.ui.theme.Obsidian800
+import com.kryptos.vault.ui.theme.Obsidian850
+import com.kryptos.vault.ui.theme.Obsidian950
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.ui.res.stringResource
-import com.fmz.kryptos.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +101,6 @@ fun NfcPassportScanScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var working by remember { mutableStateOf(false) }
     var prefilled by remember { mutableStateOf(false) }
-    var autoScanAttempted by remember { mutableStateOf(false) }
 
     LaunchedEffect(prefillFieldsJson) {
         if (prefilled || prefillFieldsJson.isNullOrBlank()) return@LaunchedEffect
@@ -104,7 +119,6 @@ fun NfcPassportScanScreen(
     val callback = remember {
         NfcAdapter.ReaderCallback { tag ->
             val isoDep = IsoDep.get(tag) ?: return@ReaderCallback
-            // Increase timeout for slow passport chips
             isoDep.timeout = 20_000
             scope.launch {
                 val localDocNumber = docNumber
@@ -120,7 +134,7 @@ fun NfcPassportScanScreen(
                 }
 
                 working = true
-                status = "Reading chip…"
+                status = "Reading ePassport chip…"
                 try {
                     val result = withContext(Dispatchers.IO) {
                         PassportNfcReader.read(isoDep, localDocNumber, localDob, localExpiry)
@@ -129,7 +143,7 @@ fun NfcPassportScanScreen(
                     status = "Done."
                     currentOnApply(json, attachment)
                 } catch (t: Throwable) {
-                    status = "Read failed: ${t.message ?: t.javaClass.simpleName}. Re-check MRZ and try again."
+                    status = "Read failed: ${t.message ?: t.javaClass.simpleName}. Re-check details and hold steady."
                 } finally {
                     working = false
                 }
@@ -149,49 +163,49 @@ fun NfcPassportScanScreen(
             }
             nfcAdapter.enableReaderMode(activity, callback, flags, opts)
         }
-        onDispose { 
+        onDispose {
             if (activity != null) {
                 nfcAdapter?.disableReaderMode(activity)
             }
         }
     }
 
-    // Rich premium custom matte slate dark gradient mesh
-    val backgroundBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF0F131D),
-            Color(0xFF1C2230)
-        )
-    )
+    val backgroundBrush = Brush.verticalGradient(colors = listOf(Obsidian950, Obsidian850))
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundBrush)
+            .background(backgroundBrush),
     ) {
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { 
-                        Text(
-                            text = "Scan Passport Chip", 
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        ) 
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onCancel) { 
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack, 
-                                contentDescription = "Back",
-                                tint = Color.White
-                            ) 
+                    title = {
+                        Column {
+                            Text(
+                                text = "Scan ePassport Chip",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                            Text(
+                                text = "ICAO 9303 biometric reader",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.58f),
+                            )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
-                    )
+                    navigationIcon = {
+                        IconButton(onClick = onCancel) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
             },
         ) { padding ->
@@ -199,214 +213,203 @@ fun NfcPassportScanScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(20.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                // Header guidance message
                 Text(
-                    text = "Verify identity via biometric RFID chip. Fill in the MRZ fields manually or prefill with camera scan first, then hold the passport flat against the device.",
+                    text = "Enter the 3 unlock fields from your passport photo page, then rest your phone flat against the passport cover.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = Color.White.copy(alpha = 0.68f),
                 )
 
-                // NFC status chips
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    when {
-                        nfcAdapter == null -> NoticeChip("Device lacks NFC hardware")
-                        !nfcAdapter.isEnabled -> NoticeChip("NFC is disabled - turn on in settings")
-                    }
+                when {
+                    nfcAdapter == null -> NoticeChip("This device lacks NFC hardware")
+                    !nfcAdapter.isEnabled -> NoticeChip(
+                        text = "NFC is turned off · Tap to open Settings",
+                        onClick = {
+                            runCatching { ctx.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+                        },
+                    )
                 }
 
-                // Custom gold & matte slate text fields
+                // Grouped MRZ Unlock Fields
                 val textFieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BrandGold, // Warm gold focus accent
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.15f),
+                    focusedBorderColor = BrandGold,
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
                     focusedLabelColor = BrandGold,
-                    unfocusedLabelColor = Color.White.copy(alpha = 0.5f),
+                    unfocusedLabelColor = Color.White.copy(alpha = 0.56f),
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
-                    cursorColor = BrandGold
+                    cursorColor = BrandGold,
+                    focusedContainerColor = Color.White.copy(alpha = 0.04f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
                 )
 
-                OutlinedTextField(
-                    value = docNumber,
-                    onValueChange = { docNumber = it.uppercase().filter { c -> c.isLetterOrDigit() } },
-                    label = { Text(stringResource(R.string.passport_number)) },
-                    supportingText = { Text(stringResource(R.string.as_printed_on_the_passport_photo_page), color = Color.White.copy(alpha = 0.4f)) },
+                Surface(
+                    shape = AppShapeContainer,
+                    color = Color.White.copy(alpha = 0.04f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = textFieldColors,
-                    singleLine = true
-                )
-                
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = dob,
-                        onValueChange = { dob = it.filter(Char::isDigit).take(6) },
-                        label = { Text(stringResource(R.string.dob_yymmdd)) },
-                        modifier = Modifier.weight(1f),
-                        colors = textFieldColors,
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = expiry,
-                        onValueChange = { expiry = it.filter(Char::isDigit).take(6) },
-                        label = { Text(stringResource(R.string.expiry_yymmdd)) },
-                        modifier = Modifier.weight(1f),
-                        colors = textFieldColors,
-                        singleLine = true
-                    )
-                }
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = docNumber,
+                            onValueChange = { docNumber = it.uppercase().filter { c -> c.isLetterOrDigit() } },
+                            label = { Text(stringResource(R.string.passport_number)) },
+                            supportingText = {
+                                Text(
+                                    stringResource(R.string.as_printed_on_the_passport_photo_page),
+                                    color = Color.White.copy(alpha = 0.45f),
+                                )
+                            },
+                            shape = AppShapeInput,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = textFieldColors,
+                            singleLine = true,
+                        )
 
-                // Interactive Radar Wave Animation & Passport graphic
-                Box(
-                    modifier = Modifier
-                        .height(200.dp)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Pulse animation
-                    val infiniteTransition = rememberInfiniteTransition(label = "PassportRadar")
-                    
-                    val wave1 by infiniteTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 2.2f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2800, easing = LinearOutSlowInEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "Wave 1"
-                    )
-                    val alpha1 by infiniteTransition.animateFloat(
-                        initialValue = 0.4f,
-                        targetValue = 0f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2800, easing = LinearOutSlowInEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "Alpha 1"
-                    )
-
-                    val wave2 by infiniteTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 2.2f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2800, delayMillis = 1400, easing = LinearOutSlowInEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "Wave 2"
-                    )
-                    val alpha2 by infiniteTransition.animateFloat(
-                        initialValue = 0.4f,
-                        targetValue = 0f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(2800, delayMillis = 1400, easing = LinearOutSlowInEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "Alpha 2"
-                    )
-
-                    // Laser sweep position
-                    val sweepPosition by infiniteTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(1500, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "Sweep"
-                    )
-
-                    // Wave colors based on state
-                    val radarColor = when {
-                        !readyToScan -> Color.White.copy(alpha = 0.12f)
-                        working -> BrandGold // Warm gold
-                        else -> Color(0xFF8F9CAE) // Muted matte slate gray
-                    }
-
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val baseRadius = 60.dp.toPx()
-                        if (readyToScan) {
-                            drawCircle(
-                                color = radarColor,
-                                radius = baseRadius * wave1,
-                                alpha = alpha1,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = dob,
+                                onValueChange = { dob = it.filter(Char::isDigit).take(6) },
+                                label = { Text(stringResource(R.string.dob_yymmdd)) },
+                                shape = AppShapeInput,
+                                modifier = Modifier.weight(1f),
+                                colors = textFieldColors,
+                                singleLine = true,
                             )
-                            drawCircle(
-                                color = radarColor,
-                                radius = baseRadius * wave2,
-                                alpha = alpha2,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
-                            )
-                        } else {
-                            drawCircle(
-                                color = radarColor,
-                                radius = baseRadius,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                            OutlinedTextField(
+                                value = expiry,
+                                onValueChange = { expiry = it.filter(Char::isDigit).take(6) },
+                                label = { Text(stringResource(R.string.expiry_yymmdd)) },
+                                shape = AppShapeInput,
+                                modifier = Modifier.weight(1f),
+                                colors = textFieldColors,
+                                singleLine = true,
                             )
                         }
                     }
+                }
 
-                    // Glassmorphic Passport Notebook UI
+                // Passport NFC Radar Animation
+                Box(
+                    modifier = Modifier
+                        .height(188.dp)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val infiniteTransition = rememberInfiniteTransition(label = "PassportRadar")
+                    val wave1 by infiniteTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 2.1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(2600, easing = LinearOutSlowInEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                        label = "Wave1",
+                    )
+                    val alpha1 by infiniteTransition.animateFloat(
+                        initialValue = 0.36f,
+                        targetValue = 0f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(2600, easing = LinearOutSlowInEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                        label = "Alpha1",
+                    )
+                    val wave2 by infiniteTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 2.1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(2600, delayMillis = 1300, easing = LinearOutSlowInEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                        label = "Wave2",
+                    )
+                    val alpha2 by infiniteTransition.animateFloat(
+                        initialValue = 0.36f,
+                        targetValue = 0f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(2600, delayMillis = 1300, easing = LinearOutSlowInEasing),
+                            repeatMode = RepeatMode.Restart,
+                        ),
+                        label = "Alpha2",
+                    )
+                    val sweepPosition by infiniteTransition.animateFloat(
+                        initialValue = 0.08f,
+                        targetValue = 0.92f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(1400, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                        label = "Sweep",
+                    )
+
+                    val radarColor = when {
+                        !readyToScan -> Color.White.copy(alpha = 0.14f)
+                        working -> BrandGold
+                        else -> BrandGold.copy(alpha = 0.65f)
+                    }
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val baseRadius = 56.dp.toPx()
+                        if (readyToScan) {
+                            drawCircle(radarColor, baseRadius * wave1, alpha = alpha1, style = Stroke(1.5.dp.toPx()))
+                            drawCircle(radarColor, baseRadius * wave2, alpha = alpha2, style = Stroke(1.5.dp.toPx()))
+                        } else {
+                            drawCircle(radarColor, baseRadius, style = Stroke(1.dp.toPx()))
+                        }
+                    }
+
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (readyToScan) Color(0x158F9CAE) else Color(0x0AFFFFFF),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (readyToScan) Obsidian800 else Color.White.copy(alpha = 0.05f),
                         modifier = Modifier
-                            .size(100.dp, 140.dp)
+                            .size(width = 96.dp, height = 132.dp)
                             .border(
                                 BorderStroke(
-                                    1.5.dp, 
-                                    if (readyToScan) BrandGold.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.1f)
-                                ), 
-                                RoundedCornerShape(12.dp)
+                                    1.25.dp,
+                                    if (readyToScan) BrandGold.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.12f),
+                                ),
+                                RoundedCornerShape(14.dp),
                             ),
-                        shadowElevation = 6.dp
+                        shadowElevation = 8.dp,
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.MenuBook,
                                     contentDescription = null,
-                                    modifier = Modifier.size(36.dp),
-                                    tint = if (readyToScan) Color.White else Color.White.copy(alpha = 0.3f)
+                                    modifier = Modifier.size(34.dp),
+                                    tint = if (readyToScan) Color.White else Color.White.copy(alpha = 0.35f),
                                 )
-                                Spacer(Modifier.height(8.dp))
                                 Icon(
                                     Icons.Filled.Nfc,
                                     contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                    tint = if (readyToScan) BrandGold else Color.White.copy(alpha = 0.2f)
+                                    modifier = Modifier.size(22.dp),
+                                    tint = if (readyToScan) BrandGold else Color.White.copy(alpha = 0.25f),
                                 )
                             }
-
-                            // Laser sweep line if reading
                             if (working) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val y = size.height * sweepPosition
                                     drawLine(
                                         brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                Color.Transparent,
-                                                BrandGold,
-                                                Color.Transparent
-                                            )
+                                            listOf(Color.Transparent, BrandGold, Color.Transparent),
                                         ),
-                                        start = androidx.compose.ui.geometry.Offset(0f, y),
-                                        end = androidx.compose.ui.geometry.Offset(size.width, y),
-                                        strokeWidth = 3.dp.toPx()
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = 2.5.dp.toPx(),
                                     )
                                 }
                             }
@@ -414,93 +417,76 @@ fun NfcPassportScanScreen(
                     }
                 }
 
-                // Interactive HUD terminal-style status line
-                val statusText = when {
-                    !readyToScan -> "WAITING FOR COMPLETE DETAILS"
-                    working -> "DECRYPTING RFID TRANSFERS"
-                    status != null && status!!.contains("failed", ignoreCase = true) -> "READ ERROR - REPOSITION CHIP"
-                    else -> "READY TO CONNECT RFID"
+                // Friendly Status Pill
+                val isFailed = status?.contains("failed", ignoreCase = true) == true
+                val statusLabel = when {
+                    !readyToScan -> "Complete the 3 fields above to enable chip scan"
+                    working -> "Reading ePassport chip — hold steady…"
+                    isFailed -> "Read failed — adjust position and try again"
+                    else -> "Ready — hold passport against back of phone"
                 }
-
-                val terminalColor = when {
-                    !readyToScan -> Color.White.copy(alpha = 0.4f)
-                    working -> BrandGold // Warm gold
-                    status != null && status!!.contains("failed", ignoreCase = true) -> Color(0xFFFF5252)
-                    else -> Color(0xFF8F9CAE) // Muted matte slate gray
-                }
-
-                val terminalBg = when {
-                    !readyToScan -> Color.White.copy(alpha = 0.03f)
-                    working -> Color(0x15C9A227)
-                    status != null && status!!.contains("failed", ignoreCase = true) -> Color(0x15FF5252)
-                    else -> Color(0x158F9CAE)
+                val statusColor = when {
+                    !readyToScan -> Color.White.copy(alpha = 0.55f)
+                    working -> BrandGold
+                    isFailed -> ErrorDark
+                    else -> Color.White.copy(alpha = 0.88f)
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = terminalBg,
-                    border = BorderStroke(1.dp, terminalColor.copy(alpha = 0.3f)),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(14.dp),
+                    color = statusColor.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.26f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (working) {
-                                androidx.compose.material3.CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = terminalColor
-                                )
-                                Spacer(Modifier.width(10.dp))
-                            }
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                ),
-                                color = terminalColor,
-                                textAlign = TextAlign.Center
+                        if (working) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = statusColor,
                             )
+                            Spacer(Modifier.width(10.dp))
                         }
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = statusColor,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
 
-                status?.let {
+                if (isFailed && status != null) {
                     Text(
-                        text = it, 
-                        color = Color(0xFFFF5252), 
+                        text = status!!,
+                        color = ErrorDark,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                // Cancel Button styled in clean matte slate glassmorphic surface
-                Button(
+                OutlinedButton(
                     onClick = onCancel,
-                    shape = RoundedCornerShape(28.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2E3547), // Muted matte slate container
-                        contentColor = Color.White
-                    ),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
-                ) { 
+                        .height(52.dp),
+                ) {
                     Text(
                         text = "Cancel",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    ) 
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }

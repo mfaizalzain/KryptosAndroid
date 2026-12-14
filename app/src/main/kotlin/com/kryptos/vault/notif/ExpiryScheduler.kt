@@ -90,7 +90,7 @@ object ExpiryScheduler {
     private const val GLOBAL_TAG = "kryptos-expiry"
 
     /** Extracts the "Expiry" field, handling both YYYY-MM-DD and MM/YY (credit card) formats. */
-    private fun extractExpiry(entry: VaultEntry): LocalDate? {
+    fun extractExpiry(entry: VaultEntry): LocalDate? {
         val fields = FieldsCodec.decode(entry.fieldsJson)
         val expiryFieldNames = setOf("expiry", "expires", "expiration", "expiration date")
         val raw = fields.firstOrNull { it.first.lowercase() in expiryFieldNames }

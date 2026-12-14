@@ -1,23 +1,14 @@
 package com.kryptos.vault.ui.edit
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.ContactPhone
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.Saver
@@ -31,34 +22,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.kryptos.vault.data.Template
 import com.kryptos.vault.ui.scan.QrPayloadType
 import com.kryptos.vault.ui.scan.QrPayloads
+import com.kryptos.vault.ui.theme.visuals
 
-// --- Template presentation helpers -----------------------------------------
+// --- Template presentation helpers (delegated to unified TemplateStyle) ------
 
-internal fun templateIcon(t: Template): ImageVector = when (t) {
-    Template.ID_CARD -> Icons.Default.Badge
-    Template.PASSPORT -> Icons.Default.Public
-    Template.DRIVERS_LICENSE -> Icons.Default.DirectionsCar
-    Template.BIRTH_CERTIFICATE -> Icons.Default.ChildCare
-    Template.PAYMENT_CARD -> Icons.Default.CreditCard
-    Template.BANK_ACCOUNT -> Icons.Default.AccountBalance
-    Template.TAX_NUMBER -> Icons.Default.Description
-    Template.API_KEY -> Icons.Default.VpnKey
-    Template.NOTE -> Icons.Default.Description
-    Template.QR_CODE -> Icons.Default.QrCode
-}
+internal fun templateIcon(t: Template): ImageVector = t.visuals().icon
 
-internal fun prettyTemplate(t: Template): String = when (t) {
-    Template.ID_CARD -> "ID card"
-    Template.PASSPORT -> "Passport"
-    Template.DRIVERS_LICENSE -> "Driver's license"
-    Template.BIRTH_CERTIFICATE -> "Birth certificate"
-    Template.PAYMENT_CARD -> "Payment card"
-    Template.BANK_ACCOUNT -> "Bank"
-    Template.TAX_NUMBER -> "Tax number"
-    Template.API_KEY -> "API key"
-    Template.NOTE -> "Note"
-    Template.QR_CODE -> "QR code"
-}
+internal fun prettyTemplate(t: Template): String = t.visuals().singularLabel
 
 internal fun defaultFieldsFor(template: Template): List<String> = when (template) {
     Template.ID_CARD -> listOf("Full name", "ID number", "Date of birth", "Nationality", "Expiry")
@@ -99,6 +69,11 @@ internal fun isDateField(name: String, template: Template): Boolean {
     val n = name.lowercase()
     if (template == Template.PAYMENT_CARD && (n.contains("expiry") || n.contains("expires"))) return false
     return n.contains("date") || n.contains("expiry") || n.contains("expires") || n.contains("dob")
+}
+
+internal fun isExpiryField(name: String): Boolean {
+    val n = name.lowercase()
+    return n.contains("expiry") || n.contains("expires") || n.contains("expiration")
 }
 
 internal fun isNumericField(name: String, template: Template): Boolean {

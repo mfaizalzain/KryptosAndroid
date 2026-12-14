@@ -1,3 +1,4 @@
+* #30 1.4.0 Complete UI/UX redesign ("Obsidian & Champagne Gold"): physical EMV wallet cards, high-contrast Light/Dark themes, working Reveal/Hide secrets & copy feedback, interactive expiring-soon filter, live card preview in editor, grouped settings sheet, and upgraded QR/OCR/NFC scanners. (2026-12-14)
 * #24 1.3.0 Re-enabled one-time IAP as "Remove Ads" (reuses kryptos_pro_upgrade product). Purchase hides the native ad placements; restore purchases supported. (2026-06-10)
 * #22 1.2.0 Removed IAP (in-app purchase), replaced with ad-supported model. Removed entry limit, added native ads in vault list and detail views. (2026-06-03)
 * #2 Redesign logo: distinctive K + keyhole mark (2026-05-15T07:53:47Z)

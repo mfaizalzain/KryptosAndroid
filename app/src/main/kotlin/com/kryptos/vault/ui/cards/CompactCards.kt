@@ -1,25 +1,25 @@
 package com.kryptos.vault.ui.cards
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,20 +28,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kryptos.vault.data.Template
 import com.kryptos.vault.ui.scan.QrGenerator
-import com.kryptos.vault.ui.theme.BrandGold
+import com.kryptos.vault.ui.theme.ExpiryInfo
+import com.kryptos.vault.ui.theme.visuals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CompactIdentityCard(
@@ -49,7 +52,9 @@ internal fun CompactIdentityCard(
     title: String,
     fields: List<Pair<String, String>>,
     attachment: ByteArray?,
+    expiryInfo: ExpiryInfo? = null,
 ) {
+    val visuals = template.visuals()
     val number = fields.firstNonBlank("Passport number", "ID number", "License number")
     val name = fields.firstNonBlank("Full name", "Name")
         .ifBlank {
@@ -57,51 +62,192 @@ internal fun CompactIdentityCard(
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
         }
+    val subMeta = when (template) {
+        Template.PASSPORT -> fields.value("Nationality")
+        Template.DRIVERS_LICENSE -> fields.value("Class").takeIf { it.isNotBlank() }?.let { "Class $it" }.orEmpty()
+        else -> fields.value("Nationality")
+    }
 
-    Row(
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PhotoSlot(
-            attachment,
-            Modifier
-                .width(60.dp)
-                .fillMaxHeight(),
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                title.ifBlank {
-                    when (template) {
-                        Template.PASSPORT -> "Passport"
-                        Template.DRIVERS_LICENSE -> "License"
-                        else -> "ID Card"
+            CardCategoryBadge(
+                label = visuals.badgeLabel,
+                icon = visuals.icon,
+                accentColor = visuals.accentColor,
+                contentColor = visuals.contentColor,
+            )
+            CardExpiryPill(expiryInfo = expiryInfo)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            PhotoSlot(
+                bytes = attachment,
+                modifier = Modifier.size(width = 56.dp, height = 70.dp),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = name.ifBlank { title.ifBlank { visuals.singularLabel } },
+                    color = visuals.contentColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (title.isNotBlank() && title != name) {
+                    Text(
+                        text = title,
+                        color = visuals.contentColor.copy(alpha = 0.68f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    LabelValue(
+                        label = if (template == Template.PASSPORT) "Passport No." else "Number",
+                        value = number,
+                        labelColor = visuals.contentColor.copy(alpha = 0.56f),
+                        valueColor = visuals.contentColor,
+                        valueSp = 14,
+                        mono = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (subMeta.isNotBlank()) {
+                        LabelValue(
+                            label = if (template == Template.DRIVERS_LICENSE) "Class" else "Origin",
+                            value = subMeta,
+                            labelColor = visuals.contentColor.copy(alpha = 0.56f),
+                            valueColor = visuals.contentColor,
+                            valueSp = 13,
+                        )
                     }
-                },
-                color = Color.White,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompactPaymentCard(
+    title: String,
+    fields: List<Pair<String, String>>,
+    expiryInfo: ExpiryInfo? = null,
+) {
+    val visuals = Template.PAYMENT_CARD.visuals()
+    val issuer = fields.value("Issuer")
+    val cardTitle = title.ifBlank { issuer.ifBlank { "Payment Card" } }
+    val maskedPan = maskCardNumber(fields.firstNonBlank("Number", "Card number"))
+    val holder = fields.value("Cardholder")
+    val expiry = formattedExpiry(fields.value("Expiry"))
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Top row: Card name + contactless / expiry status
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = cardTitle,
+                    color = visuals.contentColor,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (issuer.isNotBlank() && !issuer.equals(cardTitle, ignoreCase = true)) {
+                    Text(
+                        text = issuer.uppercase(),
+                        color = visuals.accentColor.copy(alpha = 0.9f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            CardExpiryPill(expiryInfo = expiryInfo)
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.Nfc,
+                contentDescription = null,
+                tint = visuals.contentColor.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        // Middle row: EMV Gold Chip + Masked Card Number
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            EmvChipGraphic()
+            Text(
+                text = maskedPan,
+                color = visuals.contentColor,
+                style = TextStyle(
+                    fontSize = 16.sp,
+                    fontFamily = Mono,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    fontFeatureSettings = "tnum",
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+        }
+
+        // Bottom row: Cardholder + Valid Thru
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
             LabelValue(
-                label = if (template == Template.PASSPORT) "Number" else "Identifier",
-                value = number,
-                labelColor = Color.White.copy(alpha = 0.66f),
-                valueColor = Color.White,
-                valueSp = 17,
+                label = "Cardholder",
+                value = holder,
+                labelColor = visuals.contentColor.copy(alpha = 0.54f),
+                valueColor = visuals.contentColor,
+                valueSp = 13,
+                modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(12.dp))
             LabelValue(
-                label = "Name",
-                value = name.ifBlank { title },
-                labelColor = Color.White.copy(alpha = 0.66f),
-                valueColor = Color.White,
-                valueSp = 16,
+                label = "Valid Thru",
+                value = expiry,
+                labelColor = visuals.contentColor.copy(alpha = 0.54f),
+                valueColor = visuals.contentColor,
+                valueSp = 13,
+                mono = true,
             )
         }
     }
@@ -113,119 +259,78 @@ internal fun CompactDocumentCard(
     title: String,
     fields: List<Pair<String, String>>,
     attachment: ByteArray?,
+    expiryInfo: ExpiryInfo? = null,
 ) {
-    Row(
+    val visuals = template.visuals()
+    val visibleFields = fields.filter { it.second.isNotBlank() }.take(2)
+
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CompactIconSlot(template, attachment)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                title.ifBlank { compactFallbackTitle(template) },
-                color = Color.White,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            CardCategoryBadge(
+                label = visuals.badgeLabel,
+                icon = visuals.icon,
+                accentColor = visuals.accentColor,
+                contentColor = visuals.contentColor,
             )
-            val visibleFields = fields.filter { it.second.isNotBlank() }.take(2)
-            if (visibleFields.isEmpty()) {
+            CardExpiryPill(expiryInfo = expiryInfo)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (attachment != null) {
+                CompactIconSlot(template, attachment)
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
-                    "No details yet",
-                    color = Color.White.copy(alpha = 0.74f),
-                    fontSize = 14.sp,
+                    text = title.ifBlank { visuals.singularLabel },
+                    color = visuals.contentColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            } else {
-                visibleFields.forEach { (label, value) ->
-                    LabelValue(
-                        label = label,
-                        value = value,
-                        labelColor = Color.White.copy(alpha = 0.66f),
-                        valueColor = Color.White,
-                        valueSp = 16,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun CompactPaymentCard(title: String, fields: List<Pair<String, String>>, attachment: ByteArray?) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        CompactIconSlot(Template.PAYMENT_CARD, attachment)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
+                if (visibleFields.isEmpty()) {
                     Text(
-                        title.ifBlank { fields.value("Issuer").ifBlank { "Payment Card" } },
-                        color = Color.White,
-                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = "No details added yet",
+                        color = visuals.contentColor.copy(alpha = 0.65f),
+                        fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (fields.value("Issuer").isNotBlank() && fields.value("Issuer") != title) {
-                        Text(
-                            fields.value("Issuer"),
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        visibleFields.forEach { (label, value) ->
+                            val display = displayValueFor(template, label, value)
+                            LabelValue(
+                                label = label,
+                                value = display,
+                                labelColor = visuals.contentColor.copy(alpha = 0.56f),
+                                valueColor = visuals.contentColor,
+                                valueSp = 14,
+                                mono = shouldUseMono(label),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
-                Icon(
-                    Icons.Filled.CreditCard,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Text(
-                maskCardNumber(fields.firstNonBlank("Number", "Card number")),
-                color = Color.White,
-                fontSize = 17.sp,
-                fontFamily = Mono,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(verticalAlignment = Alignment.Bottom) {
-                LabelValue(
-                    label = "Cardholder",
-                    value = fields.value("Cardholder"),
-                    labelColor = Color.White.copy(alpha = 0.66f),
-                    valueColor = Color.White,
-                    valueSp = 13,
-                )
-                Spacer(Modifier.weight(1f))
-                LabelValue(
-                    label = "Expires",
-                    value = formattedExpiry(fields.value("Expiry")),
-                    labelColor = Color.White.copy(alpha = 0.66f),
-                    valueColor = Color.White,
-                    valueSp = 13,
-                    mono = true,
-                )
             }
         }
     }
@@ -234,88 +339,123 @@ internal fun CompactPaymentCard(title: String, fields: List<Pair<String, String>
 @Composable
 internal fun CompactSecretCard(
     template: Template,
-    attachment: ByteArray?,
     title: String,
     primaryValue: String,
-    secondaryLabel: String,
     secondaryValue: String,
 ) {
-    Row(
+    val visuals = template.visuals()
+    Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CompactIconSlot(template, attachment)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.SpaceBetween,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                title,
-                color = Color.White,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            CardCategoryBadge(
+                label = visuals.badgeLabel,
+                icon = visuals.icon,
+                accentColor = visuals.accentColor,
+                contentColor = visuals.contentColor,
             )
+            if (secondaryValue.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(visuals.accentColor.copy(alpha = 0.16f))
+                        .border(0.75.dp, visuals.accentColor.copy(alpha = 0.35f), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = secondaryValue.uppercase(),
+                        color = visuals.accentColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                primaryValue,
-                color = Color.White,
+                text = title,
+                color = visuals.contentColor,
                 fontSize = 17.sp,
-                fontFamily = Mono,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            LabelValue(
-                label = secondaryLabel,
-                value = secondaryValue,
-                labelColor = Color.White.copy(alpha = 0.66f),
-                valueColor = Color.White,
-                valueSp = 14,
-            )
-        }
-    }
-}
-
-@Composable
-internal fun CompactNoteCard(title: String, fields: List<Pair<String, String>>, attachment: ByteArray?) {
-    val textColor = heroContentColor(Template.NOTE)
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        CompactIconSlot(Template.NOTE, attachment)
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                title.ifBlank { "Secure Note" },
-                color = textColor,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                fields.value("Content").ifBlank { "No content" },
-                color = textColor.copy(alpha = 0.86f),
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.28f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = primaryValue,
+                    color = visuals.contentColor.copy(alpha = 0.88f),
+                    fontSize = 14.sp,
+                    fontFamily = Mono,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
 @Composable
-internal fun CompactQrCard(title: String, fields: List<Pair<String, String>>) {
+internal fun CompactNoteCard(
+    title: String,
+    fields: List<Pair<String, String>>,
+) {
+    val visuals = Template.NOTE.visuals()
+    val content = fields.value("Content")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CardCategoryBadge(
+            label = visuals.badgeLabel,
+            icon = visuals.icon,
+            accentColor = visuals.accentColor,
+            contentColor = visuals.contentColor,
+        )
+        Text(
+            text = title.ifBlank { "Secure Note" },
+            color = visuals.contentColor,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = content.ifBlank { "Tap to view or edit note" },
+            color = visuals.contentColor.copy(alpha = 0.78f),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun CompactQrCard(
+    title: String,
+    fields: List<Pair<String, String>>,
+) {
+    val visuals = Template.QR_CODE.visuals()
     val data = fields.value("Data").ifBlank { fields.value("Content") }
     var bmp by remember(data) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(data) {
@@ -330,16 +470,17 @@ internal fun CompactQrCard(title: String, fields: List<Pair<String, String>>) {
     }
     Row(
         modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.White),
+                .size(84.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White)
+                .padding(6.dp),
             contentAlignment = Alignment.Center,
         ) {
             val currentBmp = bmp
@@ -347,16 +488,14 @@ internal fun CompactQrCard(title: String, fields: List<Pair<String, String>>) {
                 Image(
                     bitmap = currentBmp.asImageBitmap(),
                     contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(6.dp),
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 Icon(
-                    Icons.Filled.QrCode,
+                    Icons.Filled.QrCode2,
                     contentDescription = null,
-                    tint = Color(0xFF12557A),
-                    modifier = Modifier.size(38.dp),
+                    tint = Color(0xFF102A3E),
+                    modifier = Modifier.size(44.dp),
                 )
             }
         }
@@ -364,20 +503,26 @@ internal fun CompactQrCard(title: String, fields: List<Pair<String, String>>) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            CardCategoryBadge(
+                label = visuals.badgeLabel,
+                icon = visuals.icon,
+                accentColor = visuals.accentColor,
+                contentColor = visuals.contentColor,
+            )
             Text(
-                title.ifBlank { "QR Code" },
-                color = Color.White,
-                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                text = title.ifBlank { "QR Code" },
+                color = visuals.contentColor,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                data.ifBlank { "No QR data" },
-                color = Color.White.copy(alpha = 0.82f),
+                text = data.ifBlank { "No QR content" },
+                color = visuals.contentColor.copy(alpha = 0.72f),
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -386,6 +531,7 @@ internal fun CompactQrCard(title: String, fields: List<Pair<String, String>>) {
 
 @Composable
 private fun CompactIconSlot(template: Template, attachment: ByteArray?) {
+    val visuals = template.visuals()
     var bmp by remember(attachment) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(attachment) {
         if (attachment != null) {
@@ -397,12 +543,13 @@ private fun CompactIconSlot(template: Template, attachment: ByteArray?) {
             bmp = null
         }
     }
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
-            .width(60.dp)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.16f)),
+            .size(width = 56.dp, height = 68.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
         contentAlignment = Alignment.Center,
     ) {
         val currentBmp = bmp
@@ -410,21 +557,15 @@ private fun CompactIconSlot(template: Template, attachment: ByteArray?) {
             Image(
                 bitmap = currentBmp.asImageBitmap(),
                 contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
             Icon(
-                imageVector = when (template) {
-                    Template.BANK_ACCOUNT -> Icons.Filled.AccountBalance
-                    Template.TAX_NUMBER -> Icons.AutoMirrored.Filled.Assignment
-                    Template.PAYMENT_CARD -> Icons.Filled.CreditCard
-                    Template.API_KEY -> Icons.Filled.Key
-                    Template.QR_CODE -> Icons.Filled.QrCode
-                    else -> Icons.Filled.Description
-                },
+                imageVector = visuals.icon,
                 contentDescription = null,
-                tint = heroContentColor(template).copy(alpha = 0.8f),
-                modifier = Modifier.size(30.dp),
+                tint = visuals.contentColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(26.dp),
             )
         }
     }
